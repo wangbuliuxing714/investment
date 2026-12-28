@@ -166,6 +166,8 @@ func (a *agentState) submit(ctx context.Context, args string) string {
 
 func toolLabel(name string) string {
 	switch name {
+	case "get_etf_flow":
+		return "美国 ETF 资金流"
 	case "list_files":
 		return "列出文件"
 	case "read_file":

@@ -14,6 +14,7 @@ import (
 	"desk/internal/admin"
 	"desk/internal/ai"
 	"desk/internal/binance"
+	"desk/internal/etfflow"
 	"desk/internal/history"
 	"desk/internal/model"
 	"desk/internal/opencode"
@@ -59,6 +60,7 @@ type Service struct {
 	switching    atomic.Bool
 	replyCancel  context.CancelFunc
 	history      *history.Store
+	etf          *etfflow.Client
 	store        *store.Store
 	hub          Broadcaster
 
@@ -86,6 +88,7 @@ func (s *Service) AttachHistory(st *history.Store) { s.history = st }
 func New(st *store.Store, hub Broadcaster) *Service {
 	s := &Service{
 		store:        st,
+		etf:          etfflow.New(st),
 		hub:          hub,
 		kick:         make(chan struct{}, 1),
 		wake:         make(chan struct{}, 1),
@@ -316,7 +319,7 @@ func (s *Service) say(role, name, text string) {
 	if text == "" {
 		return
 	}
-	if role != "result" || (name != "get_history" && !binance.IsAnalyticsTool(name) && !store.IsFileTool(name)) {
+	if role != "result" || (!publicResearch(name) && !binance.IsAnalyticsTool(name) && !store.IsFileTool(name)) {
 		text = clipChatText(role, text)
 	}
 	at := time.Now().UTC().Format(time.RFC3339)

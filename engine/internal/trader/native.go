@@ -216,7 +216,8 @@ func (s *Service) nativeLoop(ctx context.Context, automatic bool) error {
 			if s.optimizing() && (!optimizationTool(name) || name == "create_directory") {
 				return false
 			}
-			if !s.optimizing() && (creds.Key == "" || creds.Secret == "") && !store.IsFileTool(name) && name != "get_history" {
+			if !s.optimizing() && (creds.Key == "" || creds.Secret == "") &&
+				!store.IsFileTool(name) && !publicResearch(name) {
 				return false
 			}
 			return true

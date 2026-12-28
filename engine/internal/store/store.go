@@ -131,6 +131,9 @@ CREATE TABLE IF NOT EXISTS agent_log (
 	if err := s.migrateModePrompts(); err != nil {
 		return err
 	}
+	if err := s.upgradeETFResearch(); err != nil {
+		return err
+	}
 	if err := s.migrateConversations(); err != nil {
 		return err
 	}

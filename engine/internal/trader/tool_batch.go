@@ -16,7 +16,8 @@ import (
 const maxParallelReads = 8
 
 func readOnlyTool(name string) bool {
-	return name == "get_history" || name == "get_account" || name == "get_positions" || name == "get_market" || binance.IsAnalyticsTool(name)
+	return publicResearch(name) || name == "get_account" || name == "get_positions" ||
+		name == "get_market" || binance.IsAnalyticsTool(name)
 }
 
 type toolRead struct {
@@ -44,6 +45,8 @@ func (a *agentState) readTool(ctx context.Context, call toolCall) (result toolRe
 		return toolRead{text: a.analytics(ctx, call)}
 	}
 	switch call.Name {
+	case "get_etf_flow":
+		return toolRead{text: a.etfFlow(ctx, call.Args)}
 	case "get_history":
 		return toolRead{text: a.localHistory(ctx, call.Args)}
 	case "get_account":

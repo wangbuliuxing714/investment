@@ -120,7 +120,8 @@ func (s *Service) transcriptFromLog() []memory {
 			text := line.Text
 			// Candles are chronological. Keeping only the first 6000 bytes drops
 			// recent candles and later symbols when a conversation is replayed.
-			if line.Name != "get_market" && line.Name != "get_history" && !binance.IsAnalyticsTool(line.Name) && !store.IsFileTool(line.Name) {
+			if line.Name != "get_market" && !publicResearch(line.Name) &&
+				!binance.IsAnalyticsTool(line.Name) && !store.IsFileTool(line.Name) {
 				text = clipForModel(text)
 			}
 			mem = append(mem, memory{Role: "工具 " + toolLabel(line.Name), Text: text})

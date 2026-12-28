@@ -110,15 +110,19 @@ drained:
 	return s.State()
 }
 
+func publicResearch(name string) bool {
+	return name == "get_history" || name == "get_etf_flow"
+}
+
 func optimizationTool(name string) bool {
-	return name == "get_history" || name == "wait" || store.IsFileTool(name)
+	return publicResearch(name) || name == "wait" || store.IsFileTool(name)
 }
 func (a *agentState) modeDenial(name, args string) string {
 	if a.service == nil || !a.service.optimizing() {
 		return ""
 	}
 	if !optimizationTool(name) {
-		return "策略优化模式禁止该工具；仅可使用本地历史、文件和等待工具，不会提交交易"
+		return "策略优化模式禁止该工具，仅可使用本地历史、ETF 资金流、文件和等待工具，不会提交交易"
 	}
 	if name == "create_directory" {
 		return "策略优化模式不允许创建文件夹"
