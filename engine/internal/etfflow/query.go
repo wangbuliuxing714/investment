@@ -49,6 +49,7 @@ type Result struct {
 type source struct {
 	symbol, fund, url, method string
 	parse                     func([]byte) (series, error)
+	monthly, rolling          bool
 }
 
 type series map[string][]Observation
@@ -56,20 +57,15 @@ type series map[string][]Observation
 const farside = "https://farside.co.uk/"
 const daily = "Farside 美国现货 ETF 日净流入，百万美元已转美元。缺报列不作零，合计可能暂缺或修订。"
 
-func lookup(name string) (source, error) {
-	switch strings.ToUpper(strings.TrimSpace(name)) {
+func lookup(name, fund string) (source, error) {
+	key := strings.ToUpper(strings.TrimSpace(name))
+	switch key {
 	case "BTC", "BTCUSDT", "比特币":
-		return source{"BTC", "Total", farside + "bitcoin-etf-flow-all-data/", daily, cryptoFlows}, nil
+		return source{symbol: "BTC", fund: "Total", url: farside + "bitcoin-etf-flow-all-data/", method: daily, parse: cryptoFlows}, nil
 	case "ETH", "ETHUSDT", "以太坊":
-		return source{"ETH", "Total", farside + "ethereum-etf-flow-all-data/", daily, cryptoFlows}, nil
-	case "ANT", "ANTHROPIC", "CLAUDE", "ANTU":
-		return source{"ANT", "ANTU", "https://accounts.profunds.com/etfdata/ByFund/ANTU-historical_nav.csv",
-			"ProShares Ultra Anthropic 杠杆 ETF，份额日增量乘当日净值估算。非股票资金流。", anthropic}, nil
-	case "NVDA", "NVIDIA", "英伟达", "NVDL":
-		return source{"NVDA", "NVDL", "https://www.frenzycap.com/quote/NVDL/flows",
-			"Frenzy Capital 汇总 SEC 月报，GraniteShares 英伟达杠杆 ETF。披露有滞后，非股票资金流。", nvidia}, nil
+		return source{symbol: "ETH", fund: "Total", url: farside + "ethereum-etf-flow-all-data/", method: daily, parse: cryptoFlows}, nil
 	}
-	return source{}, errors.New("支持 BTC、ETH、ANT（ANTU）、NVDA（NVDL）")
+	return equitySource(key, strings.ToUpper(strings.TrimSpace(fund)))
 }
 
 func (q *Request) normalize(s source) error {
@@ -84,7 +80,7 @@ func (q *Request) normalize(s source) error {
 		q.Fund = s.fund
 	}
 	layout := time.DateOnly
-	if s.symbol == "NVDA" {
+	if s.monthly {
 		layout = "2006-01"
 	}
 	for _, d := range []string{q.Start, q.End} {
@@ -103,7 +99,7 @@ func (q *Request) normalize(s source) error {
 
 func (c *Client) Query(ctx context.Context, q Request) (Result, error) {
 	var r Result
-	s, err := lookup(q.Symbol)
+	s, err := lookup(q.Symbol, q.Fund)
 	if err != nil {
 		return r, err
 	}
@@ -120,7 +116,7 @@ func (c *Client) Query(ctx context.Context, q Request) (Result, error) {
 	}
 	r.Symbol, r.Fund, r.Source, r.Method = s.symbol, q.Fund, s.url, s.method
 	r.Frequency = "daily"
-	if s.symbol == "NVDA" {
+	if s.monthly {
 		r.Frequency = "monthly"
 	}
 	r.Latest = rows[len(rows)-1].Date

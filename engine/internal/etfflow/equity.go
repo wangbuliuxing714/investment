@@ -24,9 +24,9 @@ func positive(raw string) (float64, error) {
 	return n, nil
 }
 
-func navRow(fields []string) (Observation, error) {
+func navRow(fund string, fields []string) (Observation, error) {
 	var v Observation
-	if len(fields) != 9 || fields[2] != "ANTU" {
+	if len(fields) != 9 || fields[2] != fund {
 		return v, invalid
 	}
 	d, err := time.Parse("01/02/2006", fields[0])
@@ -49,14 +49,14 @@ func navRow(fields []string) (Observation, error) {
 	return Observation{Date: d.Format(time.DateOnly), NAV: &price, Shares: &shares, Assets: &assets}, nil
 }
 
-func anthropic(body []byte) (series, error) {
+func fromNAV(fund string, body []byte) (series, error) {
 	csvRows, err := csv.NewReader(bytes.NewReader(body)).ReadAll()
 	if err != nil || len(csvRows) < 3 || len(csvRows[0]) != 9 || csvRows[0][7] != "Shares Outstanding (000)" {
 		return nil, invalid
 	}
 	rows := make([]Observation, 0, len(csvRows)-1)
 	for _, fields := range csvRows[1:] {
-		v, err := navRow(fields)
+		v, err := navRow(fund, fields)
 		if err != nil {
 			return nil, err
 		}
@@ -75,7 +75,7 @@ func anthropic(body []byte) (series, error) {
 		net := math.Round((*v.Shares-*prev.Shares)**v.NAV*100) / 100
 		v.Net = &net
 	}
-	return series{"ANTU": rows[1:]}, nil
+	return series{fund: rows[1:]}, nil
 }
 
 type filing struct {
@@ -88,13 +88,13 @@ type filing struct {
 	Suspect     bool
 }
 
-func nvidia(body []byte) (series, error) {
-	if !bytes.Contains(body, []byte("NVDL")) {
-		return nil, invalid
-	}
+func fromFilings(fund string, body []byte) (series, error) {
 	doc, err := html.Parse(bytes.NewReader(body))
 	if err != nil {
 		return nil, err
+	}
+	if !fundTitle(doc, fund) {
+		return nil, invalid
 	}
 	for node := range doc.Descendants() {
 		if node.Data != "canvas" {
@@ -102,14 +102,14 @@ func nvidia(body []byte) (series, error) {
 		}
 		for _, a := range node.Attr {
 			if a.Key == "data-months" {
-				return monthly(a.Val)
+				return monthly(fund, a.Val)
 			}
 		}
 	}
 	return nil, invalid
 }
 
-func monthly(raw string) (series, error) {
+func monthly(fund, raw string) (series, error) {
 	var records []filing
 	if json.Unmarshal([]byte(strings.TrimSpace(raw)), &records) != nil || len(records) == 0 {
 		return nil, invalid
@@ -131,5 +131,15 @@ func monthly(raw string) (series, error) {
 		}
 		rows = append(rows, v)
 	}
-	return series{"NVDL": rows}, nil
+	return series{fund: rows}, nil
+}
+
+func fundTitle(doc *html.Node, fund string) bool {
+	for n := range doc.Descendants() {
+		if n.Data == "title" {
+			fields := strings.Fields(text(n))
+			return len(fields) > 0 && fields[0] == fund
+		}
+	}
+	return false
 }

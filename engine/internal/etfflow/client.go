@@ -40,14 +40,18 @@ type snapshot struct {
 }
 
 func (c *Client) load(ctx context.Context, s source, r *Result) (series, error) {
-	lock, _ := c.locks.LoadOrStore(s.symbol, &sync.Mutex{})
+	key := s.symbol
+	if s.rolling {
+		key = s.fund
+	}
+	lock, _ := c.locks.LoadOrStore(key, &sync.Mutex{})
 	mu := lock.(*sync.Mutex)
 	mu.Lock()
 	defer mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	raw, err := c.cache.ETFSnapshot(s.symbol)
+	raw, err := c.cache.ETFSnapshot(key)
 	if err != nil {
 		return nil, err
 	}
@@ -59,6 +63,9 @@ func (c *Client) load(ctx context.Context, s source, r *Result) (series, error) 
 	}
 	data, err := c.fetch(ctx, s)
 	if err == nil && valid {
+		if s.rolling {
+			data[s.fund] = mergeDays(old.Data[s.fund], data[s.fund])
+		}
 		err = checkCoverage(old.Data[s.fund], data[s.fund])
 	}
 	if err != nil {
@@ -74,7 +81,7 @@ func (c *Client) load(ctx context.Context, s source, r *Result) (series, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err = c.cache.SaveETFSnapshot(s.symbol, string(encoded)); err != nil {
+	if err = c.cache.SaveETFSnapshot(key, string(encoded)); err != nil {
 		r.Warning = "本次数据未能写入本地缓存"
 	}
 	return data, nil

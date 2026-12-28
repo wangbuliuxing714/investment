@@ -94,14 +94,14 @@ func TestInvalidRequest(t *testing.T) {
 }
 
 func TestEquity(t *testing.T) {
-	rows, err := anthropic([]byte(`Date,Name,Ticker,NAV,Prior,Change,Amount,Shares Outstanding (000),Assets
+	rows, err := fromNAV("ANTU", []byte(`Date,Name,Ticker,NAV,Prior,Change,Amount,Shares Outstanding (000),Assets
 12/24/2026,Fund,ANTU,10,9,1,1,75,750000
 12/23/2026,Fund,ANTU,9,9,0,0,70,630000
 12/22/2026,Fund,ANTU,18,18,0,0,35,630000`))
 	if err != nil || len(rows["ANTU"]) != 2 || *rows["ANTU"][1].Net != 50000 || rows["ANTU"][0].Net != nil {
 		t.Fatal(rows, err)
 	}
-	rows, err = nvidia([]byte(`<title>NVDL</title><canvas data-months='[
+	rows, err = fromFilings("NVDL", []byte(`<title>NVDL</title><canvas data-months='[
  {"month":"2026-01","filed":"2026-03-01","net":-234},
  {"month":"2026-02","filed":"2026-04-01","net":1,"suspect":true}]'></canvas>`))
 	if err != nil || *rows["NVDL"][0].Net != -234 || rows["NVDL"][1].Net != nil {

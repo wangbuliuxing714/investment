@@ -17,7 +17,7 @@ func TestETFLive(t *testing.T) {
 	s := New(db, nil)
 	s.conversation.Mode = "optimization"
 	a := &agentState{service: s}
-	for _, symbol := range []string{"BTC", "ETH", "Claude", "英伟达"} {
+	for _, symbol := range []string{"BTC", "ETH", "Claude", "英伟达", "NVDU", "海力士", "美光", "闪迪", "特斯拉"} {
 		t.Run(symbol, func(t *testing.T) {
 			args := `{"symbol":"` + symbol + `","limit":3}`
 			r := queryETF(t, a, args)
@@ -28,7 +28,7 @@ func TestETFLive(t *testing.T) {
 			if row.Net == nil {
 				t.Fatal(row)
 			}
-			t.Log(r.Fund, r.Frequency, r.Latest, *row.Net, r.Status)
+			t.Log(r.Fund, r.Frequency, r.Latest, row.Filed, *row.Net, r.Status)
 			if !queryETF(t, a, args).Cached {
 				t.Fatal("missing cache")
 			}
