@@ -45,8 +45,8 @@ func (a *agentState) readTool(ctx context.Context, call toolCall) (result toolRe
 		return toolRead{text: a.analytics(ctx, call)}
 	}
 	switch call.Name {
-	case "get_etf_flow":
-		return toolRead{text: a.etfFlow(ctx, call.Args)}
+	case "get_etf_flow", "get_stock_flow", "websearch":
+		return toolRead{text: a.research(ctx, call)}
 	case "get_history":
 		return toolRead{text: a.localHistory(ctx, call.Args)}
 	case "get_account":

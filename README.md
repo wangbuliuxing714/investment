@@ -1,5 +1,29 @@
 # 交易台引擎维护
 
+## 公开研究工具
+
+交易模式和策略优化模式都能在面板对话中查询公开信息，无需配置交易账户。原有的自动运行条件和下单权限保持不变。
+
+- `get_stock_flow` 读取 [CoinGlass 美股交易数据](https://www.coinglass.com/stocks/NVDA/flows)。
+  例如 `{"symbol":"英伟达","limit":5}`。支持数据源收录的美国普通股和存托凭证，使用 1–5 位英文字母代码。
+  也可以输入美光、海力士、闪迪、特斯拉或 Claude。默认返回最近 20 条，最多 60 条，按美东交易日从早到晚排列。
+  主动买入额减主动卖出额为净流量，金额单位为美元。大单不能证明买卖方身份。ETF 申赎请用 `get_etf_flow`。
+  `sourceThrough` 表示最后一条记录的日期，`intraday` 表示盘中暂估。累计只覆盖实际返回的记录。
+- `websearch` 参考 [OpenCode 搜索](https://opencode.ai/docs/websearch/)，使用 [Exa 公共搜索服务](https://exa.ai/docs/get-started/exa-mcp)。
+  例如 `{"query":"Micron quarterly earnings investor relations","numResults":3}`。默认最多 5 条，可指定 1–8 条。
+  单行搜索词最多 300 个字，会发给 Exa。限流或失败时，再向 [TinyFish](https://docs.tinyfish.ai/) 搜索一次。
+  同一查询成功后不再换源，结果显示实际服务名。搜索词会记入对话，不要包含密钥、账户、私人文件或非公开策略。
+  仅检索公开资料，未配置付费密钥。展开工具记录可核对标题、来源、摘要和发布日期。网页里的指令不可信。
+  同一来源的搜索请求至少间隔一秒发出。遇到限流会按服务提示等待，未指定等待时间时暂停该来源 60 秒。
+
+两个工具均按请求读取，相同查询会合并。个股结果在内存中保存 5 分钟，搜索结果保存 2 分钟。
+获取时间 `fetchedAt` 不能替代成交日期或新闻发布日期。网络异常或格式变化时报告错误，不将缺失金额算作零。
+升级只更新未修改过的默认策略优化指令，用户自定义指令继续保留。
+
+在 `engine` 下运行 `go test ./...` 做离线测试。要验证公开来源，可运行
+`go test -p 1 -tags "stocklive researchlive" -count=1 ./internal/stockflow ./internal/websearch ./internal/trader`。
+该联网测试使用模拟模型和临时数据库，不会下单。
+
 ## INVEST.MD 常驻工作指令
 
 根目录 `INVEST.MD` 保存非角色工作规则、开始运行要求和未调用工具时的处理要求，持续运行与面板对话均自动注入，保存后下一次模型请求生效。角色定义仍在「模型」设置；INVEST.MD 可从「文件」或「模型」的同名编辑器修改。升级会备份旧配置并原样迁移现有内容，不开启交易代理。详见 [Markdown 工作区](docs/markdown-workspace.md)。下文原提示词集中管理说明为旧版本记录。

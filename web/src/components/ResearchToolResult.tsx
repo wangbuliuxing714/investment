@@ -1,9 +1,18 @@
 import { useMemo, useState } from 'react'
 import { MarkdownDocument } from './MarkdownDocument'
+import { PublicResearchResult } from './PublicResearchResult'
 
 type Value = Record<string, unknown>
 const record = (v: unknown): v is Value => !!v && typeof v === 'object' && !Array.isArray(v)
-export const researchTool = (name: string) => ['get_history', 'list_files', 'read_file', 'write_file', 'create_directory'].includes(name)
+export const researchTools = {
+  get_history: '本地历史行情',
+  list_files: '列出文件',
+  read_file: '读取 Markdown',
+  write_file: '保存 Markdown',
+  create_directory: '创建文件夹',
+  websearch: '联网搜索',
+  get_stock_flow: '美股个股资金流',
+}
 export function parseToolValue(text: string): unknown { try { return JSON.parse(text) } catch { return undefined } }
 export function toolArgs(text: string): Value {
   const start = text.indexOf('{')
@@ -19,6 +28,14 @@ export function toolTime(v: unknown, dateOnly = false): string {
   return date.toISOString().slice(0, dateOnly ? 10 : 19).replace('T', ' ')
 }
 export function researchHint(name: string, args: Value, data: unknown): string {
+  if (name === 'websearch') {
+    const count = record(data) && Array.isArray(data.results) ? `${data.results.length} 条结果` : ''
+    return [args.query, count].filter(Boolean).join(' · ')
+  }
+  if (name === 'get_stock_flow') {
+    const result = record(data) ? data : {}
+    return [result.symbol || args.symbol, result.sourceThrough].filter(Boolean).join(' · ')
+  }
   if (name === 'get_history') {
     const dataset = record(data) && record(data.dataset) ? data.dataset : {}
     const count = record(data) && Array.isArray(data.candles) ? `${data.candles.length} 根` : args.limit ? `请求 ${args.limit} 根` : ''
@@ -29,7 +46,10 @@ export function researchHint(name: string, args: Value, data: unknown): string {
 }
 export function researchError(name: string, text: string, data: unknown): string {
   if (record(data) && data.error) return String(data.error)
-  if (text && researchTool(name) && data === undefined) return text
+  if (text && Object.hasOwn(researchTools, name) && data === undefined) return text
+  if ((name === 'websearch' || name === 'get_stock_flow') && record(data) && data.status === 'unavailable') {
+    return String(data.warning || '暂无可用数据')
+  }
   return ''
 }
 
@@ -44,8 +64,14 @@ export function RawToolData({ text, label = '原始数据' }: { text: string; la
   </details>
 }
 
-export function ToolParameters({ args }: { args: Value }) {
-  const labels: Record<string, string> = { symbol: '币种', market: '市场', interval: '周期', limit: '请求根数', end: '截止时间（UTC）', path: '路径', revision: '写入前版本', content: '提交正文', seconds: '等待秒数', reason: '原因' }
+export function ToolParameters({ name, args }: { name: string; args: Value }) {
+  const labels: Record<string, string> = {
+    symbol: name === 'get_stock_flow' ? '股票' : '币种',
+    limit: name === 'get_stock_flow' ? '交易日数' : '请求根数',
+    query: '搜索词', numResults: '结果上限', market: '市场', interval: '周期',
+    end: '截止时间（UTC）', path: '路径', revision: '写入前版本', content: '提交正文',
+    seconds: '等待秒数', reason: '原因',
+  }
   const entries = Object.entries(args)
   if (!entries.length) return null
   return <details className="tool-parameters"><summary>调用参数</summary><dl className="tool-fields">{entries.map(([key, value]) => <div key={key}><dt>{labels[key] || key}</dt><dd>{key === 'content' ? `${String(value).length.toLocaleString()} 字符` : key === 'market' ? market(value) : key === 'end' ? value ? toolTime(value) : '最新数据' : record(value) || Array.isArray(value) ? JSON.stringify(value) : String(value ?? '—')}</dd></div>)}</dl></details>
@@ -54,6 +80,9 @@ export function ToolParameters({ args }: { args: Value }) {
 export function ResearchToolResult({ name, text, data, args }: { name: string; text: string; data: unknown; args: Value }) {
   const error = researchError(name, text, data)
   if (error) return <div className="tool-error" role="alert"><strong>调用未成功</strong><p>{error}</p></div>
+  if (record(data) && (name === 'websearch' || name === 'get_stock_flow')) {
+    return <PublicResearchResult name={name} data={data} time={toolTime(data.fetchedAt)} />
+  }
   if (name === 'get_history' && record(data) && Array.isArray(data.candles)) return <HistoryToolResult data={data} args={args} />
   if (name === 'list_files' && Array.isArray(data)) return <div className="tool-file-result">
     <p className="tool-caption">{String(args.path || '工作区根目录')} · {data.length} 项</p>

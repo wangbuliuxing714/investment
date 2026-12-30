@@ -4,17 +4,17 @@ import { groupLines } from '../agentLog'
 import { parseMarket } from '../marketResult'
 import { AnalyticsResult, analyticsHint } from './AnalyticsResult'
 import { MarkdownDocument } from './MarkdownDocument'
-import { RawToolData, ResearchToolResult, ToolParameters, parseToolValue, researchError, researchHint, researchTool, toolArgs } from './ResearchToolResult'
+import {
+  RawToolData, ResearchToolResult, ToolParameters, parseToolValue,
+  researchError, researchHint, researchTools, toolArgs,
+} from './ResearchToolResult'
 
 const ANALYTICS_TOOLS = ['get_indicators','get_trading_history','get_funding','get_open_interest','get_order_flow','get_order_book']
 import { actionLabel, sideLabel, when } from '../format'
 
 const TOOL_NAMES: Record<string, string> = {
-	get_history: '本地历史行情',
-  list_files: '列出文件',
-  read_file: '读取 Markdown',
-  write_file: '保存 Markdown',
-  create_directory: '创建文件夹',
+  ...researchTools,
+  get_etf_flow: '美国 ETF 资金流',
   get_indicators: '连续技术指标',
   get_trading_history: '成交与收益',
   get_funding: '资金费率',
@@ -255,7 +255,7 @@ function ToolCall({ call, result, onInspect }: { call: ChatLine; result?: ChatLi
   const resultText = result?.text || (call.role === 'result' || name === 'wait' ? call.text : '')
   const args = useMemo(() => call.role === 'result' ? {} : toolArgs(call.text), [call.text, call.role])
   const data = useMemo(() => parseToolValue(resultText), [resultText])
-  const isResearch = researchTool(name)
+  const isResearch = Object.hasOwn(researchTools, name)
   const error = researchError(name, resultText, data)
   const hint = isResearch ? researchHint(name, args, data) : toolHint(call, result)
   const state = error ? '未成功' : name === 'wait' ? '已安排' : resultText ? '已返回' : '等待结果'
@@ -274,7 +274,7 @@ function ToolCall({ call, result, onInspect }: { call: ChatLine; result?: ChatLi
       {open && (
         <div className="call-body">
           {isResearch ? resultText ? <ResearchToolResult name={name} text={resultText} data={data} args={args} /> : <p className="detail-text">等待工具返回结果…</p> : <ResultView name={name} text={resultText} />}
-          <ToolParameters args={args} />
+          <ToolParameters name={name} args={args} />
           {decisionList ? (
             <section className="detail">
               <h3>提交的决定</h3>

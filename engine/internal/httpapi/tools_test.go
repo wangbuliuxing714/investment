@@ -28,7 +28,7 @@ func TestToolsAPIIsIndependentAndNeverExecutesTools(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &view); err != nil {
 		t.Fatal(err)
 	}
-	if view.Config != update || len(view.Definitions) != 18 || strings.Contains(view.Preview, "{{coins}}") {
+	if view.Config != update || len(view.Definitions) != 20 || strings.Contains(view.Preview, "{{coins}}") {
 		t.Fatal("missing tool config or rendered preview")
 	}
 	after, _ := s.store.Prompts()

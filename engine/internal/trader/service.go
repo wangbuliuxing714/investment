@@ -18,7 +18,9 @@ import (
 	"desk/internal/history"
 	"desk/internal/model"
 	"desk/internal/opencode"
+	"desk/internal/stockflow"
 	"desk/internal/store"
+	"desk/internal/websearch"
 )
 
 var ErrBusy = errors.New("已有一轮正在执行")
@@ -61,6 +63,8 @@ type Service struct {
 	replyCancel  context.CancelFunc
 	history      *history.Store
 	etf          *etfflow.Client
+	stocks       *stockflow.Client
+	search       *websearch.Client
 	store        *store.Store
 	hub          Broadcaster
 
@@ -89,6 +93,8 @@ func New(st *store.Store, hub Broadcaster) *Service {
 	s := &Service{
 		store:        st,
 		etf:          etfflow.New(st),
+		stocks:       stockflow.New(),
+		search:       websearch.New(),
 		hub:          hub,
 		kick:         make(chan struct{}, 1),
 		wake:         make(chan struct{}, 1),

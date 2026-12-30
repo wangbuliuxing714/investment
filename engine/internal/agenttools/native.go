@@ -89,26 +89,40 @@ func ValidateNative(name, arguments string) error {
 			}
 			continue
 		}
-		if string(raw) == "null" {
-			return fmt.Errorf("invalid_arguments: %s cannot be null", p.Name)
-		}
-		var target any
-		switch p.Type {
-		case "string":
-			target = new(string)
-		case "integer":
-			target = new(int64)
-		case "number":
-			target = new(float64)
-		case "array":
-			target = new([]json.RawMessage)
-		default:
-			return fmt.Errorf("invalid_arguments: unsupported type %s", p.Type)
-		}
-		if json.Unmarshal(raw, target) != nil {
-			return fmt.Errorf("invalid_arguments: %s must be %s", p.Name, p.Type)
+		if err := validateArgument(name, p, raw); err != nil {
+			return err
 		}
 	}
+	return validateDecisions(name, args)
+}
+
+func validateArgument(tool string, p Parameter, raw json.RawMessage) error {
+	if string(raw) == "null" {
+		return fmt.Errorf("invalid_arguments: %s cannot be null", p.Name)
+	}
+	var target any
+	switch p.Type {
+	case "string":
+		target = new(string)
+	case "integer":
+		target = new(int64)
+	case "number":
+		target = new(float64)
+	case "array":
+		target = new([]json.RawMessage)
+	default:
+		return fmt.Errorf("invalid_arguments: unsupported type %s", p.Type)
+	}
+	if json.Unmarshal(raw, target) != nil {
+		return fmt.Errorf("invalid_arguments: %s must be %s", p.Name, p.Type)
+	}
+	if n, ok := target.(*int64); ok && *n == 0 && (tool == "websearch" || tool == "get_stock_flow") {
+		return fmt.Errorf("invalid_arguments: %s 必须为正数，省略时使用默认值", p.Name)
+	}
+	return nil
+}
+
+func validateDecisions(name string, args map[string]json.RawMessage) error {
 	if name == "submit_decisions" {
 		var rows []map[string]json.RawMessage
 		if err := json.Unmarshal(args["decisions"], &rows); err != nil {
