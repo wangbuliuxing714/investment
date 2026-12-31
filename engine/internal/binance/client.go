@@ -59,6 +59,14 @@ func New(key, secret string, testnet bool) *Client {
 	return c
 }
 
+// NewPublicResearch uses no credentials and does no network I/O at startup.
+func NewPublicResearch() *Client {
+	return newClient("", "", false, &http.Client{
+		Timeout:       10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	})
+}
+
 func newClient(key, secret string, testnet bool, httpClient *http.Client) *Client {
 	raw := gobinance.NewClient(strings.TrimSpace(key), strings.TrimSpace(secret))
 	base := liveBase

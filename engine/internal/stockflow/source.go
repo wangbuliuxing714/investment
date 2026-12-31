@@ -19,7 +19,8 @@ type amounts struct {
 }
 
 type tradeDay struct {
-	Date string
+	Date       string
+	ClosePrice float64
 	amounts
 	L, M, S amounts
 }
@@ -41,23 +42,31 @@ type document struct {
 }
 
 func parsePage(body []byte, symbol string, now time.Time) (Result, error) {
+	d, err := parseDocument(body)
+	if err != nil {
+		return Result{}, err
+	}
+	return d.result(symbol, now)
+}
+
+func parseDocument(body []byte) (document, error) {
 	tokenizer := html.NewTokenizer(bytes.NewReader(body))
 	for {
 		switch tokenizer.Next() {
 		case html.ErrorToken:
-			return Result{}, invalid
+			return document{}, invalid
 		case html.StartTagToken:
 			if !isPageData(tokenizer.Token()) {
 				continue
 			}
 			if tokenizer.Next() != html.TextToken {
-				return Result{}, invalid
+				return document{}, invalid
 			}
 			var d document
 			if json.Unmarshal(tokenizer.Text(), &d) != nil {
-				return Result{}, invalid
+				return document{}, invalid
 			}
-			return d.result(symbol, now)
+			return d, nil
 		}
 	}
 }
@@ -74,12 +83,17 @@ func isPageData(tag html.Token) bool {
 	return false
 }
 
-func (d document) result(symbol string, now time.Time) (Result, error) {
+func (d document) validate(symbol string) error {
 	p := d.Props.PageProps
 	if p.Tab != "flows" || p.Symbol != symbol || p.Summary.Symbol != symbol {
-		return Result{}, errors.New("来源未提供该美股的匹配资金流")
+		return errors.New("来源未提供该美股的匹配资金流")
 	}
-	if err := p.Summary.validate(); err != nil {
+	return p.Summary.validate()
+}
+
+func (d document) result(symbol string, now time.Time) (Result, error) {
+	p := d.Props.PageProps
+	if err := d.validate(symbol); err != nil {
 		return Result{}, err
 	}
 	ny, err := time.LoadLocation("America/New_York")
@@ -157,7 +171,7 @@ func cents(n float64) float64 { return math.Round(n*100) / 100 }
 
 func (v tradeDay) observation() Observation {
 	return Observation{
-		Date: v.Date, BuyUSD: cents(*v.Buy), SellUSD: cents(*v.Sell), NetUSD: cents(*v.Net),
+		Date: v.Date, CloseUSD: v.ClosePrice, BuyUSD: cents(*v.Buy), SellUSD: cents(*v.Sell), NetUSD: cents(*v.Net),
 		LargeNetUSD: v.L.netUSD(), MediumNetUSD: v.M.netUSD(), SmallNetUSD: v.S.netUSD(),
 	}
 }

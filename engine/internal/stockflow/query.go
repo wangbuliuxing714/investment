@@ -23,6 +23,7 @@ type Request struct {
 
 type Observation struct {
 	Date         string   `json:"date"`
+	CloseUSD     float64  `json:"closeUSD,omitempty"`
 	BuyUSD       float64  `json:"buyUSD"`
 	SellUSD      float64  `json:"sellUSD"`
 	NetUSD       float64  `json:"netUSD"`
@@ -58,13 +59,23 @@ var aliases = map[string]string{
 
 var ticker = regexp.MustCompile("^[A-Z]{1,5}$")
 
-func (q *Request) normalize() error {
-	q.Symbol = strings.ToUpper(strings.TrimSpace(q.Symbol))
-	if symbol, ok := aliases[q.Symbol]; ok {
-		q.Symbol = symbol
+// Symbol resolves the same names for price and flow requests.
+func Symbol(input string) (string, error) {
+	key := strings.ToUpper(strings.TrimSpace(input))
+	if symbol, ok := aliases[key]; ok {
+		key = symbol
 	}
-	if !ticker.MatchString(q.Symbol) {
-		return errors.New("请填写 1–5 位英文字母的美股代码，如 NVDA")
+	if !ticker.MatchString(key) {
+		return "", errors.New("请填写 1–5 位英文字母的美股代码，如 NVDA")
+	}
+	return key, nil
+}
+
+func (q *Request) normalize() error {
+	var err error
+	q.Symbol, err = Symbol(q.Symbol)
+	if err != nil {
+		return err
 	}
 	if q.Limit == 0 {
 		q.Limit = defaultLimit
